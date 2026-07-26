@@ -131,9 +131,11 @@ def resend_otp():
     db    = get_db()
     user  = row_to_dict(db.execute('SELECT * FROM users WHERE email = ?', (email,)).fetchone())
     if not user:
-        return jsonify({'error': 'User not found.'}), 404
+        return jsonify({
+            'error': 'User not found.'}), 404
     if user['is_verified']:
-        return jsonify({'error': 'Already verified.'}), 400
+        return jsonify({'error': 'Already verified.'
+                        }), 400
 
     otp     = gen_otp()
     expires = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
@@ -141,3 +143,108 @@ def resend_otp():
     db.commit()
     send_otp_email(email, otp)
     return jsonify({'message': 'OTP resent.'})
+
+@auth_bp.route('/forgot-password', methods=['POST'])
+def forgot_password():
+    data = request.get_json()
+
+    email = data.get('email', '').strip().lower()
+
+    if not email:
+        return jsonify({'error': 'Email is required.'}), 400
+
+    db = get_db()
+
+    user = row_to_dict(
+        db.execute(
+            'SELECT * FROM users WHERE email = ?',
+            (email,)
+        ).fetchone()
+    )
+
+    if not user:
+        return jsonify({'error': 'No account found with this email.'}), 404
+
+    otp = gen_otp()
+
+    otp_expires = (
+        datetime.utcnow() +
+        timedelta(minutes=10)
+    ).isoformat()
+
+    db.execute(
+        '''
+        UPDATE users
+        SET otp = ?,
+            otp_expires_at = ?
+        WHERE email = ?
+        ''',
+        (
+            otp,
+            otp_expires,
+            email
+        )
+    )
+
+    db.commit()
+
+    send_otp_email(email, otp)
+
+    return jsonify({
+        'message': 'OTP sent successfully.'
+    }), 200
+@auth_bp.route('/reset-password', methods=['POST'])
+def reset_password():
+    data = request.get_json()
+
+    email = data.get('email', '').strip().lower()
+    otp = data.get('otp', '').strip()
+    password = data.get('password', '')
+    confirm_password = data.get('confirmPassword', '')
+
+    if not all([email, otp, password, confirm_password]):
+        return jsonify({'error': 'All fields are required.'}), 400
+
+    if password != confirm_password:
+        return jsonify({'error': 'Passwords do not match.'}), 400
+
+    if len(password) < 6:
+        return jsonify({'error': 'Password must be at least 6 characters.'}), 400
+
+    db = get_db()
+
+    user = row_to_dict(
+        db.execute(
+            'SELECT * FROM users WHERE email = ?',
+            (email,)
+        ).fetchone()
+    )
+
+    if not user:
+        return jsonify({'error': 'User not found.'}), 404
+
+    if user['otp'] != otp:
+        return jsonify({'error': 'Invalid OTP.'}), 400
+
+    if datetime.fromisoformat(user['otp_expires_at']) < datetime.utcnow():
+        return jsonify({'error': 'OTP expired.'}), 400
+
+    db.execute(
+        '''
+        UPDATE users
+        SET password = ?,
+            otp = NULL,
+            otp_expires_at = NULL
+        WHERE email = ?
+        ''',
+        (
+            hash_pw(password),
+            email
+        )
+    )
+
+    db.commit()
+
+    return jsonify({
+        'message': 'Password reset successfully.'
+    }), 200

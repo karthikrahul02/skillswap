@@ -11,6 +11,8 @@ import Discovery      from './pages/Discovery'
 import TeacherProfile from './pages/TeacherProfile'
 import { MySessions, SessionDetail } from './pages/Sessions'
 import { Leaderboard, EditProfile } from './pages/LeaderboardAndProfile'
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 export default function App() {
   return (
@@ -23,6 +25,8 @@ export default function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/verify"   element={<VerifyOTP />} />
         <Route path="/login"    element={<Login />}    />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Protected */}
         <Route path="/dashboard"  element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

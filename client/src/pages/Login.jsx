@@ -44,10 +44,25 @@ export default function Login() {
                 value={form.email} onChange={set('email')} />
             </div>
             <div>
-              <label className="label">Password</label>
-              <input className="input" type="password" placeholder="Your password"
-                value={form.password} onChange={set('password')} />
+            <div className="flex justify-between items-center mb-1">
+              <label className="label mb-0">Password</label>
+
+              <Link
+                to="/forgot-password"
+                className="text-sm text-blue-600 hover:underline"
+              >
+                Forgot Password?
+              </Link>
             </div>
+
+            <input
+              className="input"
+              type="password"
+              placeholder="Your password"
+              value={form.password}
+              onChange={set('password')}
+            />
+          </div>
             <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
               {isLoading ? 'Signing in...' : 'Sign In'}
             </button>
