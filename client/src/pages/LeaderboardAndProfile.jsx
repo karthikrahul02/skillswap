@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import toast from 'react-hot-toast'
@@ -8,7 +8,7 @@ import { useCreateTeachListingMutation, useDeleteTeachListingMutation,
          useCreateLearnListingMutation, useDeleteLearnListingMutation } from '../features/skills/skillsApi'
 import { updateUser } from '../features/auth/authSlice'
 import { Avatar, BadgeChip, LoadingSpinner, StarRating } from '../components/ui'
-import { Trophy, Star, Trash2, Plus } from 'lucide-react'
+import { Trophy, Star, Trash2, Plus, Camera } from 'lucide-react'
 
 const POPULAR = ['DSA','DBMS','OS','Computer Networks','System Design',
                  'Python','React','Machine Learning','UI/UX','Math','OOPS','Java']
@@ -101,12 +101,69 @@ export function EditProfile() {
   const [form, setForm] = useState({ name: me?.name || '', bio: me?.bio || '', year: me?.year || '', branch: me?.branch || '' })
   const [newTeach, setNewTeach] = useState({ subject: '', proficiency: 'Intermediate', description: '' })
   const [newLearn, setNewLearn] = useState({ subject: '', urgency: 'medium' })
+  const fileInputRef = useRef(null)
+
+  const [previewImage, setPreviewImage] = useState(
+    me?.avatar_url || profile?.avatar_url || ''
+)
+  const [avatarUrl, setAvatarUrl] = useState(
+    me?.avatar_url || profile?.avatar_url || ''
+)
+  const [uploadingImage, setUploadingImage] = useState(false)  
+
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // Preview immediately
+    setPreviewImage(URL.createObjectURL(file))
+
+    try {
+        setUploadingImage(true)
+
+        const formData = new FormData()
+        formData.append("file", file)
+        formData.append("upload_preset", "skillswap-profile-picture")
+
+        const response = await fetch(
+            "https://api.cloudinary.com/v1_1/dv13a4iqf/image/upload",
+            {
+                method: "POST",
+                body: formData,
+            }
+        )
+
+        const data = await response.json()
+        console.log("Cloudinary Response:", data)
+
+        if (!response.ok) {
+            throw new Error(data.error?.message || "Upload failed")
+        }
+
+        setPreviewImage(data.secure_url)
+        setAvatarUrl(data.secure_url)
+
+
+        toast.success("Image uploaded successfully!")
+    } catch (err) {
+        console.error("Cloudinary Error:", err)
+        toast.error(err.message || "Failed to upload image")
+    } finally {
+        setUploadingImage(false)
+    }
+}
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
 
   const saveProfile = async () => {
     try {
-      const updated = await updateProfile({ id: me.id, ...form, year: parseInt(form.year) }).unwrap()
+      const updated = await updateProfile({
+    id: me.id,
+    ...form,
+    avatarUrl,
+    year: parseInt(form.year)
+}).unwrap()
       dispatch(updateUser(updated))
       toast.success('Profile updated!')
     } catch (e) { toast.error(e?.data?.error || 'Failed.') }
@@ -140,6 +197,41 @@ export function EditProfile() {
       {/* Basic info */}
       <div className="card mb-6">
         <h2 className="font-semibold text-gray-800 mb-4">Basic Information</h2>
+        <div className="flex flex-col items-center mb-6">
+        <div
+
+        className="relative cursor-pointer"
+        onClick={() => fileInputRef.current?.click()}
+    >
+        <Avatar
+            src={previewImage}
+            name={form.name}
+            size="xl"
+        />
+
+        <div className="absolute bottom-0 right-0 bg-blue-600 text-white rounded-full p-2 shadow-md">
+            <Camera className="h-4 w-4" />
+        </div>
+    </div>
+
+    <input
+        type="file"
+        accept="image/*"
+        ref={fileInputRef}
+        className="hidden"
+        onChange={handleImageChange}
+    />
+
+    {uploadingImage ? (
+    <p className="text-sm text-blue-600 mt-3">
+        Uploading image...
+    </p>
+) : (
+    <p className="text-sm text-gray-500 mt-3">
+        Click the avatar to choose a profile picture
+    </p>
+)}
+</div>
         <div className="space-y-4">
           <div>
             <label className="label">Full Name</label>
